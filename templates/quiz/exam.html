@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Exam - {{ paper.title }}{% endblock %}
+
+{% block content %}
+<div class="card exam-card">
+    <h1>📝 {{ paper.title|default:paper }}</h1>
+    <p style="color: #aaa; margin-bottom: 1rem;">
+        {{ paper.year }} | Set {{ paper.paper_set }}
+    </p>
+
+    {% if questions %}
+    <div class="exam-questions">
+        {% for q in questions %}
+        <div class="question-block">
+            <div class="q-num">प्रश्न {{ q.question_number }}</div>
+            {% if q.passage %}
+            <div class="passage">{{ q.passage }}</div>
+            {% endif %}
+            <div class="q-text">{{ q.question_text }}</div>
+            <div class="options">
+                {% for opt in q.options.all %}
+                <label class="option-row">
+                    <input type="radio" name="q{{ q.id }}" value="{{ opt.option_key }}">
+                    <span>{{ opt.option_key }}) {{ opt.option_text }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <button type="button" class="btn" id="submit-exam">सबमिट करें</button>
+    {% else %}
+    <p style="color: #888;">
+        इस पेपर में अभी प्रश्न नहीं हैं। OCR से प्रश्न निकालने के बाद यहाँ दिखेंगे।
+    </p>
+    {% endif %}
+
+    <a href="{% url 'quiz:papers_list' %}" class="btn btn-outline" style="margin-top: 1rem;">पेपर सूची पर वापस</a>
+</div>
+
+<style>
+.exam-card { max-width: 800px; }
+.question-block { margin: 1.5rem 0; padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 8px; }
+.q-num { font-weight: 600; color: #4a9eff; margin-bottom: 0.5rem; }
+.passage { font-size: 0.9rem; color: #bbb; margin-bottom: 0.75rem; padding: 0.5rem; border-left: 3px solid #4a9eff; }
+.q-text { margin-bottom: 1rem; }
+.option-row { display: block; padding: 0.5rem 0; cursor: pointer; }
+.option-row input { margin-right: 0.5rem; }
+.btn-outline { background: transparent; border: 1px solid #4a9eff; }
+</style>
+{% endblock %}

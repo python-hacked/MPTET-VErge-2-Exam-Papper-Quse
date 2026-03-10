@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}पेपर सूची - MPTET Verge 2{% endblock %}
+
+{% block extra_css %}
+<style>.container { max-width: 700px; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>📋 पेपर सूची</h1>
+    <p style="margin-bottom: 1rem; color: #aaa;">
+        पेपर के नाम पर क्लिक करें — exam शुरू हो जाएगा।
+    </p>
+
+    {% if papers %}
+    <table class="papers-table">
+        <thead>
+            <tr>
+                <th>वर्ष</th>
+                <th>सेट</th>
+                <th>पेपर का नाम</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for paper in papers %}
+            <tr>
+                <td>{{ paper.year }}</td>
+                <td>Set {{ paper.paper_set }}</td>
+                <td>
+                    <a href="{% url 'quiz:exam_start' paper.pk %}" class="paper-link">
+                        {{ paper.title|default:"पेपर" }}
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #888;">अभी कोई पेपर नहीं। पहले PDF अपलोड करें।</p>
+    {% endif %}
+
+    <a href="{% url 'quiz:home' %}" class="btn" style="margin-top: 1.5rem;">नया PDF अपलोड करें</a>
+</div>
+{% endblock %}

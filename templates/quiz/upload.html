@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}प्रश्नपत्र अपलोड - MPTET Verge 2{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-input[type="text"], .form-input select { margin-bottom: 0; }
+    textarea.form-input { min-height: 320px; font-family: inherit; resize: vertical; }
+    .btn-paste { background: #2e7d32; }
+    .btn-paste:hover { background: #1b5e20; }
+</style>
+{% endblock %}
+
+{% block content %}
+<p style="margin-bottom: 1.5rem;">
+    <a href="{% url 'quiz:papers_list' %}" style="color: #4a9eff;">← पेपर सूची</a>
+</p>
+
+<!-- Option 1: PDF Upload -->
+<div class="card" style="margin-bottom: 2rem;">
+    <h1>📄 विकल्प 1: PDF अपलोड</h1>
+    <p style="margin-bottom: 1rem; color: #aaa;">
+        वर्ष और सेट चुनें, फिर PDF फाइल अपलोड करें। AI पीडीएफ से प्रश्न निकालकर DB में सेव करेगा।
+    </p>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for field in pdf_form %}
+        <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small style="color: #888; display: block; margin-top: 0.25rem;">{{ field.help_text }}</small>{% endif %}
+            {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn">PDF अपलोड करें</button>
+    </form>
+</div>
+
+<!-- Option 2: Paste PDF text -->
+<div class="card">
+    <h1>📋 विकल्प 2: PDF का टेक्स्ट पेस्ट करें</h1>
+    <p style="margin-bottom: 1rem; color: #aaa;">
+        अगर PDF से ठीक से नहीं निकल रहा तो PDF खोलकर टेक्स्ट कॉपी करें और नीचे वाले बॉक्स में पेस्ट करें। वर्ष/सेट चुनकर जमा करें — AI इसी टेक्स्ट से प्रश्न निकालकर DB में सेव कर देगा।
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+        {% for field in paste_form %}
+        <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small style="color: #888; display: block; margin-top: 0.25rem;">{{ field.help_text }}</small>{% endif %}
+            {% if field.errors %}<div class="error">{{ field.errors.0 }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-paste">टेक्स्ट से प्रश्न निकालें व सेव करें</button>
+    </form>
+</div>
+{% endblock %}
