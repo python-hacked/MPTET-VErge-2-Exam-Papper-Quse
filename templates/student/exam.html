@@ -1,0 +1,277 @@
+{% extends "student/base.html" %}
+{% block title %}{{ paper.display_title }}{% endblock %}
+{% block header %}{% endblock %}
+{% block theme_switch %}
+<div class="theme-float">{% include "student/theme_switch.html" %}</div>
+{% endblock %}
+{% block body_class %}exam-page{% endblock %}
+{% block content %}
+{% csrf_token %}
+{{ exam_data|json_script:"exam-data" }}
+<header class="exam-top">
+    <div style="display:flex;align-items:center;gap:10px;">
+        {% with name=user.get_full_name|default:user.username %}
+        <span class="avatar">{{ name|slice:":1"|upper }}</span>
+        {% endwith %}
+        <div class="timer" id="timer">--:--:--</div>
+    </div>
+    <h1>{{ paper.display_title }}</h1>
+    <div></div>
+</header>
+<div class="exam-body">
+    <section class="q-panel">
+        <div class="q-head">
+            <span>Questions</span>
+        </div>
+        <div class="q-head" style="margin-top:10px;">
+            <b id="q-label">Question</b>
+            <span id="q-total"></span>
+        </div>
+        <div class="marks-line">Marks for correct answer: <b>1.00</b> &nbsp; Negative: <b>0</b></div>
+        <div id="passage" class="passage" hidden></div>
+        <div id="q-text" class="q-text"></div>
+        <div id="options"></div>
+    </section>
+    <aside class="side-panel">
+        <div class="side-actions">
+            <button type="button" id="mark-btn">Mark for Review</button>
+            <button type="button" id="save-btn">Save</button>
+        </div>
+        <div class="legend">
+            <h3>ANSWER STATUS</h3>
+            <div><i class="swatch marked"></i> Marked For Review</div>
+            <div><i class="swatch attempted"></i> Attempted</div>
+            <div><i class="swatch unattempted"></i> Unattempted</div>
+            <div><i class="swatch unseen"></i> Not Visited</div>
+            <div><i class="swatch both"></i> Attempted &amp; Marked</div>
+        </div>
+        <div class="palette" id="palette"></div>
+        <div class="save-note" id="save-note"></div>
+    </aside>
+</div>
+<footer class="exam-bar">
+    <div class="left">
+        <button type="button" class="prev" id="prev-btn">← Previous</button>
+        <button type="button" class="review" id="review-next">Review &amp; Next</button>
+        <button type="button" class="clear" id="clear-btn">Clear Response</button>
+    </div>
+    <div class="right">
+        <button type="button" class="save" id="save-next">Save &amp; Next</button>
+        <button type="button" class="submit" id="submit-btn">Submit Test</button>
+    </div>
+</footer>
+<div class="modal" id="submit-modal" hidden>
+    <div class="modal-card">
+        <h2>Submit Test</h2>
+        <p id="submit-summary"></p>
+        <div class="modal-actions">
+            <button type="button" class="prev exam-btn" id="cancel-submit">Cancel</button>
+            <button type="button" class="save exam-btn" id="confirm-submit">Submit Test</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(() => {
+    const data = JSON.parse(document.getElementById('exam-data').textContent);
+    const questions = data.questions;
+    if (!questions.length) return;
+    let index = questions.findIndex((q) => !q.visited);
+    if (index < 0) index = 0;
+    let remaining = data.remainingSeconds;
+    let submitting = false;
+    let timerId = null;
+
+    const passageEl = document.getElementById('passage');
+    const textEl = document.getElementById('q-text');
+    const optionsEl = document.getElementById('options');
+    const paletteEl = document.getElementById('palette');
+    const noteEl = document.getElementById('save-note');
+
+    function csrfToken() {
+        const input = document.querySelector('[name=csrfmiddlewaretoken]');
+        return input ? input.value : '';
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function paintTimer() {
+        const safe = Math.max(0, remaining);
+        const h = Math.floor(safe / 3600);
+        const m = Math.floor((safe % 3600) / 60);
+        const s = safe % 60;
+        document.getElementById('timer').textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function statusOf(q) {
+        if (q.selected && q.marked) return 'both';
+        if (q.marked) return 'marked';
+        if (q.selected) return 'attempted';
+        if (q.visited) return 'unattempted';
+        return 'unseen';
+    }
+
+    function render() {
+        const q = questions[index];
+        q.visited = true;
+        document.getElementById('q-label').textContent = `Question ${q.number}`;
+        document.getElementById('q-total').textContent = `${questions.length} Questions Total`;
+        if (q.passage) {
+            passageEl.hidden = false;
+            passageEl.textContent = q.passage;
+        } else {
+            passageEl.hidden = true;
+            passageEl.textContent = '';
+        }
+        textEl.textContent = q.text;
+        optionsEl.replaceChildren();
+        q.options.forEach((opt) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'opt' + (q.selected === opt.key ? ' on' : '');
+            const key = document.createElement('span');
+            key.className = 'opt-key';
+            key.textContent = opt.key;
+            const label = document.createElement('span');
+            label.textContent = opt.text;
+            button.append(key, label);
+            button.addEventListener('click', () => {
+                q.selected = opt.key;
+                q.visited = true;
+                render();
+                persist(q);
+            });
+            optionsEl.appendChild(button);
+        });
+        paletteEl.replaceChildren();
+        questions.forEach((item, i) => {
+            const cell = document.createElement('button');
+            cell.type = 'button';
+            cell.textContent = item.number;
+            cell.className = statusOf(item) + (i === index ? ' current' : '');
+            cell.addEventListener('click', () => { if (i !== index) goTo(i); });
+            paletteEl.appendChild(cell);
+        });
+        document.getElementById('prev-btn').disabled = index === 0;
+    }
+
+    async function persist(q) {
+        try {
+            const response = await fetch(data.saveUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken(),
+                },
+                body: JSON.stringify({
+                    question_id: q.id,
+                    selected_option: q.selected || '',
+                    marked_for_review: Boolean(q.marked),
+                    visited: true,
+                }),
+            });
+            const body = await response.json();
+            if (body.redirect) {
+                window.location = body.redirect;
+                return;
+            }
+            noteEl.textContent = body.ok ? 'Saved' : 'Save failed';
+        } catch (err) {
+            noteEl.textContent = 'Save failed';
+        }
+    }
+
+    async function goTo(next) {
+        questions[index].visited = true;
+        await persist(questions[index]);
+        index = next;
+        render();
+    }
+
+    async function submitTest() {
+        if (submitting) return;
+        submitting = true;
+        if (timerId) clearInterval(timerId);
+        questions[index].visited = true;
+        noteEl.textContent = 'Submitting…';
+        try {
+            const response = await fetch(data.submitUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken(),
+                },
+                body: JSON.stringify({
+                    answers: questions.map((q) => ({
+                        question_id: q.id,
+                        selected_option: q.selected || '',
+                        marked_for_review: Boolean(q.marked),
+                        visited: Boolean(q.visited),
+                    })),
+                }),
+            });
+            const body = await response.json();
+            if (body.redirect) {
+                window.location = body.redirect;
+                return;
+            }
+        } catch (err) {
+            noteEl.textContent = 'Submit failed. Try again.';
+        }
+        submitting = false;
+    }
+
+    document.getElementById('prev-btn').addEventListener('click', () => {
+        if (index > 0) goTo(index - 1);
+    });
+    document.getElementById('save-btn').addEventListener('click', () => persist(questions[index]));
+    document.getElementById('save-next').addEventListener('click', () => {
+        if (index < questions.length - 1) goTo(index + 1);
+        else persist(questions[index]);
+    });
+    document.getElementById('mark-btn').addEventListener('click', () => {
+        const q = questions[index];
+        q.marked = !q.marked;
+        q.visited = true;
+        render();
+        persist(q);
+    });
+    document.getElementById('review-next').addEventListener('click', () => {
+        questions[index].marked = true;
+        if (index < questions.length - 1) goTo(index + 1);
+        else {
+            render();
+            persist(questions[index]);
+        }
+    });
+    document.getElementById('clear-btn').addEventListener('click', () => {
+        const q = questions[index];
+        q.selected = '';
+        render();
+        persist(q);
+    });
+
+    const modal = document.getElementById('submit-modal');
+    document.getElementById('submit-btn').addEventListener('click', () => {
+        const attempted = questions.filter((q) => q.selected).length;
+        document.getElementById('submit-summary').textContent =
+            `${attempted} attempted, ${questions.length - attempted} unattempted. Submit ke baad answers change nahi honge.`;
+        modal.hidden = false;
+    });
+    document.getElementById('cancel-submit').addEventListener('click', () => { modal.hidden = true; });
+    document.getElementById('confirm-submit').addEventListener('click', () => {
+        modal.hidden = true;
+        submitTest();
+    });
+
+    paintTimer();
+    render();
+    persist(questions[index]);
+    timerId = setInterval(() => {
+        remaining -= 1;
+        paintTimer();
+        if (remaining <= 0) submitTest();
+    }, 1000);
+})();
+</script>
+{% endblock %}

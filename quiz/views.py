@@ -89,9 +89,8 @@ def home(request):
 
 
 def papers_list(request):
-    """पेपर सूची - पेपर नाम पर क्लिक करने पर exam शुरू।"""
-    papers = QuestionPaper.objects.all().order_by('-year', 'paper_set')
-    return render(request, 'quiz/papers_list.html', {'papers': papers})
+    """पुरानी पेपर सूची अब teacher panel par hai."""
+    return redirect('quiz:teacher')
 
 
 def exam_start(request, paper_id):

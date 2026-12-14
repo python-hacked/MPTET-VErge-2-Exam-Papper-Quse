@@ -1,0 +1,82 @@
+{% extends "student/base.html" %}
+{% block title %}Test Series{% endblock %}
+{% block content %}
+<div class="wrap">
+    <div class="tabs">
+        <a href="{% url 'quiz:tests' %}" class="{% if tab == 'tests' %}on{% endif %}">Tests</a>
+        <a href="{% url 'quiz:tests' %}?tab=pdfs" class="{% if tab == 'pdfs' %}on{% endif %}">Pdfs</a>
+    </div>
+
+    <div class="grid" {% if tab != 'tests' %}hidden{% endif %}>
+        {% for paper in papers %}
+        <article class="series-card" data-title="{{ paper.display_title|lower }} {{ paper.year }} set {{ paper.paper_set|lower }}">
+            {% if paper.latest %}
+            <span class="pill done">✓ ATTEMPTED</span>
+            {% elif paper.is_predicted and paper.question_count %}
+            <span class="pill predicted">PREDICTED</span>
+            {% elif paper.question_count %}
+            <span class="pill live"><i class="dot"></i> LIVE</span>
+            {% else %}
+            <span class="pill" style="color:#888;">NO QUESTIONS</span>
+            {% endif %}
+            <h2>{{ paper.display_title }}</h2>
+            <div class="meta">
+                <span>{{ paper.question_count }} Qs</span>
+                <span>{{ paper.duration_minutes }} Minutes</span>
+                <span>{{ paper.max_marks }} Marks</span>
+            </div>
+            <div class="card-actions">
+                {% if paper.in_progress %}
+                    {% if paper.latest %}
+                    <a class="btn-ghost" href="{% url 'quiz:exam_results' paper.latest.id %}">Results</a>
+                    {% endif %}
+                    <a class="btn-light" href="{% url 'quiz:exam_live' paper.in_progress.id %}">Resume →</a>
+                {% elif paper.latest %}
+                    <a class="btn-ghost" href="{% url 'quiz:exam_results' paper.latest.id %}">Results</a>
+                    <a class="btn-light" href="{% url 'quiz:test_instructions' paper.id %}?fresh=1">Reattempt →</a>
+                {% elif paper.question_count %}
+                    <a class="btn-light" href="{% url 'quiz:test_instructions' paper.id %}">Attempt →</a>
+                {% else %}
+                    <span class="btn-light disabled">Attempt</span>
+                {% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty">Abhi koi paper upload nahi hai. PDF upload hone ke baad test yahan dikhega.</div>
+        {% endfor %}
+    </div>
+
+    <div class="grid" {% if tab != 'pdfs' %}hidden{% endif %}>
+        {% for paper in papers %}
+        <article class="pdf-card" data-title="{{ paper.display_title|lower }} {{ paper.source_name|lower }} {{ paper.year }}">
+            <span class="pill" style="color:#9a9a9a;">{{ paper.year }} · Set {{ paper.paper_set }}</span>
+            <h2>{{ paper.display_title }}</h2>
+            <div class="meta">
+                <span>{{ paper.source_name }}</span>
+                <span>{{ paper.question_count }} Qs</span>
+            </div>
+            <div class="card-actions">
+                {% if paper.question_count %}
+                <a class="btn-light" href="{% url 'quiz:test_instructions' paper.id %}">Open test →</a>
+                {% else %}
+                <span class="btn-light disabled">Questions pending</span>
+                {% endif %}
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty">Koi PDF nahi mili.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('qsearch')?.addEventListener('input', (event) => {
+    const query = event.target.value.trim().toLowerCase();
+    document.querySelectorAll('.series-card, .pdf-card').forEach((card) => {
+        const title = card.dataset.title || '';
+        card.hidden = Boolean(query) && !title.includes(query);
+    });
+});
+</script>
+{% endblock %}

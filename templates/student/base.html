@@ -1,0 +1,76 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MPTET Test Series{% endblock %}</title>
+    <script>
+    (function () {
+        var saved = localStorage.getItem('mptet-theme');
+        if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+        }
+    })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/student.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block theme_switch %}{% endblock %}
+{% block header %}
+{% if user.is_authenticated %}
+<header class="top">
+    <a class="brand" href="{% if is_teacher %}{% url 'quiz:teacher' %}{% else %}{% url 'quiz:tests' %}{% endif %}" aria-label="Home"><span class="logo">M</span></a>
+    <nav class="nav">
+        {% if is_teacher %}
+        <a href="{% url 'quiz:teacher' %}" class="active">Papers</a>
+        <a href="{% url 'quiz:teacher' %}#predict">Predict</a>
+        <a href="{% url 'quiz:teacher' %}#upload">Upload</a>
+        {% else %}
+        <a href="{% url 'quiz:tests' %}">Home</a>
+        <a href="{% url 'quiz:tests' %}" class="{% if request.resolver_match.url_name == 'tests' and request.GET.tab != 'pdfs' %}active{% endif %}">Test Series</a>
+        <a href="{% url 'quiz:tests' %}?tab=pdfs" class="{% if request.GET.tab == 'pdfs' %}active{% endif %}">Previous Year Papers</a>
+        {% endif %}
+        <details class="more">
+            <summary>More</summary>
+            <div class="more-menu">
+                <form method="post" action="{% url 'quiz:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">Logout</button>
+                </form>
+            </div>
+        </details>
+    </nav>
+    <form class="search" role="search" onsubmit="return false;">
+        <input id="qsearch" type="search" placeholder="search" autocomplete="off">
+    </form>
+    <div class="userbox">
+        {% include "student/theme_switch.html" %}
+        {% with name=user.get_full_name|default:user.username %}
+        <span class="avatar" title="{{ name }}">{{ name|slice:":1"|upper }}</span>
+        {% endwith %}
+    </div>
+</header>
+{% endif %}
+{% endblock %}
+{% if messages %}
+<div class="flash-wrap">
+    {% for m in messages %}
+    <div class="flash {{ m.tags }}">{{ m }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+{% block content %}{% endblock %}
+<script>
+document.addEventListener('click', function (event) {
+    if (!event.target.closest('#theme-toggle')) return;
+    var next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('mptet-theme', next);
+});
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

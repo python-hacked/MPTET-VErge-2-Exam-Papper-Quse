@@ -1,0 +1,190 @@
+{% extends "student/base.html" %}
+{% block title %}Results · {{ paper.display_title }}{% endblock %}
+{% block content %}
+<div class="wrap">
+    <div class="results-head">
+        <a class="back" href="{% url 'quiz:tests' %}" style="margin:0;">←</a>
+        <h1>Results</h1>
+        <button type="button" class="sol-btn" id="sol-btn">Solution Analysis</button>
+    </div>
+    <div class="filter-tabs" id="filter-tabs">
+        <button type="button" data-tab="overview" class="on">Overview</button>
+        <button type="button" data-tab="all">All</button>
+        <button type="button" data-tab="correct">Correct</button>
+        <button type="button" data-tab="incorrect">Incorrect</button>
+        <button type="button" data-tab="unattempted">Unattempted</button>
+        <button type="button" data-tab="marked">Marked For Review</button>
+    </div>
+
+    <div id="overview">
+        <div class="section-label">Question Stats</div>
+        <div class="stats">
+            <article class="stat gold"><div class="k">Your Score</div><div class="v">{{ report.score }}</div><div class="s">/{{ report.max_marks }}</div></article>
+            <article class="stat purple"><div class="k">Rank</div><div class="v">{{ report.rank }}</div><div class="s">{{ report.tier.name }}</div></article>
+            <article class="stat blue"><div class="k">Percentile</div><div class="v">{{ report.percentile }}%</div></article>
+            <article class="stat green"><div class="k">Correct</div><div class="v">{{ attempt.correct_count }}</div></article>
+            <article class="stat red"><div class="k">Incorrect</div><div class="v">{{ attempt.incorrect_count }}</div></article>
+            <article class="stat gray"><div class="k">Unattempted</div><div class="v">{{ attempt.unattempted_count }}</div></article>
+            <article class="stat cyan"><div class="k">Accuracy</div><div class="v">{{ report.accuracy }}%</div></article>
+        </div>
+
+        <div class="section-label">Rank Predictor</div>
+        <div class="rank-grid">
+            <section class="panel">
+                <div class="tier-name">{{ report.tier.name }}</div>
+                <div class="rank-no">#{{ report.rank }}</div>
+                <div class="rank-of">out of {{ report.total_members }} members</div>
+                <div class="mini-stats">
+                    <div><div class="k">Marks</div><div class="v">{{ report.score }}/{{ report.max_marks }}</div></div>
+                    <div><div class="k">Members ahead of you</div><div class="v">{{ report.ahead }}</div></div>
+                    <div><div class="k">Members behind you</div><div class="v">{{ report.behind }}</div></div>
+                </div>
+                <div class="progress-label"><span>Progress to {{ report.tier.next_name }}</span><span>{{ report.tier.progress }}%</span></div>
+                <div class="progress"><span style="width: {{ report.tier.progress }}%"></span></div>
+            </section>
+            <section class="panel">
+                <div style="display:flex;justify-content:space-between;"><b>Rank &amp; Tier Breakdown</b><span class="tier-name">{{ report.tier.name }}</span></div>
+                <div style="color:#9a9a9a;font-size:13px;margin-top:12px;">Rank Distribution</div>
+                <div class="dist">
+                    <div class="dist-dot" style="left: {{ report.marker }}%;">
+                        <div class="dist-tip">Rank #{{ report.rank }}</div>
+                    </div>
+                </div>
+                <div class="tier-row">
+                    {% for name in report.tiers %}
+                    <span class="{% if name == report.tier.name %}on{% endif %}">{{ name }}</span>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+
+        <div class="section-label" style="display:flex;justify-content:space-between;">
+            <span>Performance Breakdown</span>
+            <span class="chart-key">
+                <span><i style="background:#16a34a"></i>Correct</span>
+                <span><i style="background:#ef4444"></i>Incorrect</span>
+                <span><i style="background:#6b7280"></i>Unattempted</span>
+            </span>
+        </div>
+        <section class="panel">
+            <div class="chart">
+                {% for bar in report.bars %}
+                <div class="chart-col">
+                    <div class="chart-count">{{ bar.count }}</div>
+                    <div class="chart-track">
+                        <div class="chart-fill {{ bar.color }}" style="height: {{ bar.height }}%;">{{ bar.share }}%</div>
+                    </div>
+                    <div class="chart-label">{{ bar.label }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <div class="section-label">Sectional Summary</div>
+        <section class="panel table-wrap">
+            <table class="summary">
+                <thead>
+                    <tr>
+                        <th>Section Name</th>
+                        <th>Score</th>
+                        <th>Attempted</th>
+                        <th>Accuracy</th>
+                        <th>Correct</th>
+                        <th>Incorrect</th>
+                        <th>Unattempted</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for section in report.sections %}
+                    <tr>
+                        <td>{{ section.name }}</td>
+                        <td>{{ section.score }}/{{ section.total }}</td>
+                        <td>{{ section.attempted }}/{{ section.total }}</td>
+                        <td class="ok">{{ section.accuracy }}%</td>
+                        <td class="ok">{{ section.correct }}/{{ section.total }}</td>
+                        <td class="bad">{{ section.incorrect }}/{{ section.total }}</td>
+                        <td>{{ section.unattempted }}/{{ section.total }}</td>
+                        <td>{% if report.sections|length == 1 %}{{ report.time_label }}{% else %}—{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr>
+                        <td><b>OVERALL</b></td>
+                        <td>{{ report.score }}/{{ report.max_marks }}</td>
+                        <td>{{ report.attempted }}/{{ report.total }}</td>
+                        <td class="ok">{{ report.accuracy }}%</td>
+                        <td class="ok">{{ attempt.correct_count }}/{{ report.total }}</td>
+                        <td class="bad">{{ attempt.incorrect_count }}/{{ report.total }}</td>
+                        <td>{{ attempt.unattempted_count }}/{{ report.total }}</td>
+                        <td>{{ report.time_label }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <div class="section-label">Compare with Topper</div>
+        <section class="panel">
+            <div class="cmp">
+                <div class="cmp-bar orange" style="width: {{ report.top_width }}%;"><span>TOPPER</span><span>{{ report.top_score }}</span></div>
+                <div class="cmp-bar green" style="width: {{ report.you_width }}%;"><span>YOU</span><span>{{ report.score }}</span></div>
+                <div class="cmp-bar gray" style="width: {{ report.avg_width }}%;"><span>AVERAGE</span><span>{{ report.avg_score }}</span></div>
+            </div>
+        </section>
+    </div>
+
+    <div id="review" hidden>
+        {% for item in report.review %}
+        <article class="review-item" data-status="{{ item.status }}" data-marked="{% if item.marked %}1{% else %}0{% endif %}">
+            <h3>Question {{ item.number }}
+                <span class="tag {{ item.status }}">{{ item.status|upper }}</span>
+                {% if item.marked %}<span class="tag" style="color:#c4b5fd;">MARKED</span>{% endif %}
+            </h3>
+            {% if item.passage %}<div class="passage">{{ item.passage }}</div>{% endif %}
+            <div class="q-text">{{ item.text }}</div>
+            {% for opt in item.options %}
+            <div class="review-opt {% if opt.key == item.correct %}right{% elif opt.key == item.selected %}wrong{% endif %}">
+                <b>{{ opt.key }}</b> {{ opt.text }}
+                {% if opt.key == item.correct %} · Correct{% endif %}
+                {% if opt.key == item.selected and opt.key != item.correct %} · Your answer{% endif %}
+                {% if opt.key == item.selected and opt.key == item.correct %} · Your answer{% endif %}
+            </div>
+            {% endfor %}
+            {% if not item.selected %}<p class="rank-of">You did not attempt this question. Correct answer: {{ item.correct }}</p>{% endif %}
+        </article>
+        {% empty %}
+        <p class="empty">Is attempt mein question nahi mile.</p>
+        {% endfor %}
+        <p class="empty" id="review-empty" hidden>Is filter mein koi question nahi hai.</p>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function showTab(name) {
+    document.querySelectorAll('#filter-tabs button').forEach((button) => {
+        button.classList.toggle('on', button.dataset.tab === name);
+    });
+    const overview = document.getElementById('overview');
+    const review = document.getElementById('review');
+    overview.hidden = name !== 'overview';
+    review.hidden = name === 'overview';
+    let visible = 0;
+    document.querySelectorAll('.review-item').forEach((item) => {
+        let show = name === 'all';
+        if (name === 'marked') show = item.dataset.marked === '1';
+        else if (name !== 'overview' && name !== 'all') show = item.dataset.status === name;
+        item.hidden = !show;
+        if (show) visible += 1;
+    });
+    const empty = document.getElementById('review-empty');
+    if (empty) empty.hidden = name === 'overview' || visible !== 0;
+}
+document.querySelectorAll('#filter-tabs button').forEach((button) => {
+    button.addEventListener('click', () => showTab(button.dataset.tab));
+});
+document.getElementById('sol-btn').addEventListener('click', () => {
+    showTab('all');
+    document.getElementById('review').scrollIntoView({ behavior: 'smooth' });
+});
+</script>
+{% endblock %}

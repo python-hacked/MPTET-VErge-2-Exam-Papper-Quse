@@ -398,6 +398,15 @@ def extract_questions_from_pdf(paper_id, pdf_path):
         return False, f"PDF फाइल नहीं मिली: {pdf_path}", 0
     logger.info("[OCR] Step 2: PDF exists full_path=%s size=%s", full_path, full_path.stat().st_size)
 
+    from .pdf_text import questions_from_pdf
+    parsed = questions_from_pdf(full_path)
+    if parsed:
+        logger.info("[OCR] PDF text parser found %s questions. Skipping Gemini.", len(parsed))
+        ok, count, err = save_questions_to_db(paper_id, parsed)
+        if ok:
+            return True, f"{count} प्रश्न सेव हुए", count
+        return False, err or "DB में सेव करते समय त्रुटि", count
+
     try:
         from google import genai
         from google.genai import types

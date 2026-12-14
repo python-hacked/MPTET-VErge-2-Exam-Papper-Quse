@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import QuestionPaper, Question, AnswerOption
+from .models import AnswerOption, AttemptAnswer, Question, QuestionPaper, TestAttempt, UserProfile
 
 
 class AnswerOptionInline(admin.TabularInline):
@@ -13,10 +13,16 @@ class QuestionInline(admin.TabularInline):
     show_change_link = True
 
 
+@admin.register(UserProfile)
+class UserProfileAdmin(admin.ModelAdmin):
+    list_display = ['user', 'role']
+    list_filter = ['role']
+
+
 @admin.register(QuestionPaper)
 class QuestionPaperAdmin(admin.ModelAdmin):
-    list_display = ['id', 'year', 'paper_set', 'title', 'created_at']
-    list_filter = ['year', 'paper_set']
+    list_display = ['id', 'year', 'paper_set', 'title', 'is_predicted', 'exam_name', 'created_at']
+    list_filter = ['year', 'paper_set', 'is_predicted']
     inlines = [QuestionInline]
 
 
@@ -31,3 +37,16 @@ class QuestionAdmin(admin.ModelAdmin):
 class AnswerOptionAdmin(admin.ModelAdmin):
     list_display = ['question', 'option_key', 'option_text']
     list_filter = ['question__question_paper']
+
+
+class AttemptAnswerInline(admin.TabularInline):
+    model = AttemptAnswer
+    extra = 0
+    raw_id_fields = ['question']
+
+
+@admin.register(TestAttempt)
+class TestAttemptAdmin(admin.ModelAdmin):
+    list_display = ['id', 'user', 'paper', 'score', 'started_at', 'submitted_at']
+    list_filter = ['paper', 'submitted_at']
+    inlines = [AttemptAnswerInline]

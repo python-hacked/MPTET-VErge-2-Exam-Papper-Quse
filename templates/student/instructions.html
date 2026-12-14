@@ -1,0 +1,58 @@
+{% extends "student/base.html" %}
+{% block title %}{{ paper.display_title }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+    <a class="back" href="{% url 'quiz:tests' %}">← {{ paper.display_title }}</a>
+    <h1 class="page-title">{{ paper.display_title }}</h1>
+    <div class="info-grid">
+        <div class="info-card">
+            <div class="k">Duration</div>
+            <div class="v">{{ paper.duration_minutes }} minutes</div>
+        </div>
+        <div class="info-card">
+            <div class="k">Total Questions</div>
+            <div class="v">{{ paper.question_count }}</div>
+        </div>
+        <div class="info-card">
+            <div class="k">Maximum Marks</div>
+            <div class="v">{{ max_marks }}</div>
+        </div>
+        <div class="info-card">
+            <div class="k">Language</div>
+            <div class="v">{{ paper.language }}</div>
+        </div>
+    </div>
+    <div class="terms">
+        <h3>Terms &amp; Conditions</h3>
+        <p>Negative marking is not applicable</p>
+        {% if paper.is_predicted and paper.prediction_note %}
+        <p>{{ paper.prediction_note }}</p>
+        {% endif %}
+    </div>
+    {% if paper.question_count %}
+    <form method="post" action="{% url 'quiz:test_start' paper.id %}">
+        {% csrf_token %}
+        {% if fresh %}<input type="hidden" name="fresh" value="1">{% endif %}
+        <label class="agree">
+            <input type="checkbox" name="agreed" value="yes" id="agree">
+            <span>I have read and agree to the <b>Terms &amp; Conditions</b> of this test. I confirm that I will not use any unfair means during the test.</span>
+        </label>
+        <button class="agree-btn" id="agree-btn" type="submit" disabled>Agree and Continue</button>
+    </form>
+    {% else %}
+    <p class="empty" style="margin-top:16px;">Is paper mein abhi question nahi hain, isliye test start nahi ho sakta.</p>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const agree = document.getElementById('agree');
+const button = document.getElementById('agree-btn');
+if (agree && button) {
+    agree.addEventListener('change', () => {
+        button.disabled = !agree.checked;
+        button.classList.toggle('ready', agree.checked);
+    });
+}
+</script>
+{% endblock %}

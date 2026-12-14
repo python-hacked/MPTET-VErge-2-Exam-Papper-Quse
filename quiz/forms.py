@@ -1,5 +1,12 @@
-from django import forms
 from datetime import datetime
+
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.models import User
+from django.contrib.auth.validators import UnicodeUsernameValidator
+
+from .models import UserProfile
+from .services.predict_paper import EXAMS
 
 
 def get_year_choices():
@@ -109,3 +116,82 @@ class PasteTextForm(forms.Form):
         if len(t) < 50:
             raise forms.ValidationError('कृपया कम से कम कुछ प्रश्न वाला टेक्स्ट पेस्ट करें।')
         return t
+
+
+class PredictPapersForm(forms.Form):
+    """Several past-year PDFs. The files themselves are read from request.FILES."""
+    exam = forms.ChoiceField(
+        choices=[(key, meta['label']) for key, meta in EXAMS.items()],
+        initial='mptet-varg-2',
+        label='Kaun si exam',
+        widget=forms.Select(attrs={'class': 'form-input'}),
+    )
+
+
+class StudentLoginForm(AuthenticationForm):
+    username = forms.CharField(
+        label='Username',
+        widget=forms.TextInput(attrs={'class': 'form-input', 'autofocus': True, 'placeholder': 'Username'}),
+    )
+    password = forms.CharField(
+        label='Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-input', 'placeholder': 'Password'}),
+    )
+
+
+class StudentRegisterForm(forms.Form):
+    full_name = forms.CharField(
+        max_length=150,
+        label='Full name',
+        widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Your name'}),
+    )
+    username = forms.CharField(
+        max_length=150,
+        label='Username',
+        widget=forms.TextInput(attrs={'class': 'form-input', 'placeholder': 'Username'}),
+    )
+    password = forms.CharField(
+        label='Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-input', 'placeholder': 'Password'}),
+    )
+    password2 = forms.CharField(
+        label='Confirm password',
+        widget=forms.PasswordInput(attrs={'class': 'form-input', 'placeholder': 'Repeat password'}),
+    )
+    role = forms.ChoiceField(
+        label='Account type',
+        choices=[
+            (UserProfile.STUDENT, 'Student'),
+            (UserProfile.TEACHER, 'Teacher'),
+            (UserProfile.ADMIN, 'Admin'),
+        ],
+        widget=forms.Select(attrs={'class': 'form-input'}),
+    )
+
+    def clean_username(self):
+        username = (self.cleaned_data.get('username') or '').strip()
+        if not username:
+            raise forms.ValidationError('Username is required.')
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('This username is already taken.')
+        UnicodeUsernameValidator()(username)
+        return username
+
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get('password')
+        password2 = cleaned.get('password2')
+        if password and password2 and password != password2:
+            self.add_error('password2', 'Passwords do not match.')
+        return cleaned
+
+    def save(self):
+        role = self.cleaned_data['role']
+        user = User.objects.create_user(
+            username=self.cleaned_data['username'],
+            password=self.cleaned_data['password'],
+            first_name=self.cleaned_data['full_name'].strip(),
+            is_staff=role == UserProfile.ADMIN,
+        )
+        UserProfile.objects.create(user=user, role=role)
+        return user

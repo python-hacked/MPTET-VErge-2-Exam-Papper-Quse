@@ -1,0 +1,27 @@
+{% extends "student/base.html" %}
+{% block title %}Student register{% endblock %}
+{% block header %}{% endblock %}
+{% block theme_switch %}
+<div class="theme-float">{% include "student/theme_switch.html" %}</div>
+{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-card">
+    <span class="logo">M</span>
+    <h1>Create account</h1>
+    <p>Account type mein Student, Teacher ya Admin choose karo.</p>
+    <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="form-error">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for err in field.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+        {% endfor %}
+        <button class="btn-light" type="submit">Register</button>
+    </form>
+    <p style="margin-top:16px;">Pehle se account hai? <a href="{% url 'quiz:login' %}">Login</a></p>
+</div>
+{% endblock %}

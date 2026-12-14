@@ -1,0 +1,92 @@
+{% extends "student/base.html" %}
+{% block title %}Teacher · Test series{% endblock %}
+{% block content %}
+<div class="wrap">
+    <h1 class="page-title" style="font-size:26px;">Test series</h1>
+    <section class="panel predict-panel teacher-form" id="predict">
+        <h2>5 saal se predicted paper</h2>
+        <p class="rank-of">2 ya usse zyada PDF ek saath choose karo. System check karega ki sab usi exam ki hain, har PDF se question aur sahi answer nikalega, jo topics baar-baar aaye unhe aage rakhega, aur agle exam ka paper test series mein khud laga dega. PDF bhi banegi. Naya galat answer invent nahi hota.</p>
+        <form id="predict-form" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="predict">
+            <label for="{{ predict_form.exam.id_for_label }}">{{ predict_form.exam.label }}</label>
+            {{ predict_form.exam }}
+            <label for="predict-files">PDF files (2 ya usse zyada)</label>
+            <input id="predict-files" class="form-input" type="file" name="pdfs" accept="application/pdf,.pdf" multiple required>
+            <button id="predict-btn" class="btn-light" type="submit">Predicted paper banao</button>
+        </form>
+    </section>
+    <div class="grid">
+        {% for paper in papers %}
+        <article class="series-card">
+            <span class="pill {% if paper.is_predicted %}predicted{% elif paper.question_count %}live{% endif %}">
+                {% if paper.is_predicted %}PREDICTED{% elif paper.question_count %}<i class="dot"></i> LIVE{% else %}NO QUESTIONS{% endif %}
+            </span>
+            <h2>{{ paper.display_title }}</h2>
+            {% if paper.prediction_note %}<p class="predict-note">{{ paper.prediction_note }}</p>{% endif %}
+            <div class="meta">
+                <span>{{ paper.year }} · Set {{ paper.paper_set }}</span>
+                <span>{{ paper.question_count }} Qs</span>
+                <span>{{ paper.duration_minutes }} min</span>
+            </div>
+            <div class="card-actions">
+                {% if paper.is_predicted and paper.source_file %}
+                <a class="btn-ghost" href="{% url 'quiz:predicted_pdf' paper.id %}">Download PDF</a>
+                {% endif %}
+                <form method="post" action="{% url 'quiz:teacher_delete' paper.id %}" onsubmit="return confirm('Is paper ko hataana hai?');">
+                    {% csrf_token %}
+                    <button class="btn-ghost" type="submit" style="width:100%;">Delete</button>
+                </form>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty">Abhi koi paper nahi. Neeche PDF upload karo.</div>
+        {% endfor %}
+    </div>
+
+    <div class="rank-grid" id="upload">
+        <section class="panel teacher-form">
+            <h2 style="margin-top:0;">PDF upload</h2>
+            <p class="rank-of">Year aur set choose karo. Questions nikal kar test series mein card ban jayega.</p>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                {% for field in pdf_form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+                {% endfor %}
+                <button class="btn-light" type="submit" style="width:100%;margin-top:16px;">Upload PDF</button>
+            </form>
+        </section>
+        <section class="panel teacher-form">
+            <h2 style="margin-top:0;">Text paste</h2>
+            <p class="rank-of">PDF se text copy karke yahan paste karo.</p>
+            <form method="post">
+                {% csrf_token %}
+                {% for field in paste_form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+                {% endfor %}
+                <button class="btn-light" type="submit" style="width:100%;margin-top:16px;">Save questions</button>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById('predict-form')?.addEventListener('submit', function (event) {
+    var input = document.getElementById('predict-files');
+    var count = input && input.files ? input.files.length : 0;
+    if (count < 2) {
+        event.preventDefault();
+        alert('Kam se kam 2 PDF ek saath choose karo.');
+        return;
+    }
+    var button = document.getElementById('predict-btn');
+    button.disabled = true;
+    button.textContent = 'Papers padh rahe hain, predicted paper ban raha hai...';
+});
+</script>
+{% endblock %}
